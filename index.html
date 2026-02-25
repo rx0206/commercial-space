@@ -1,0 +1,572 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>商业航天产业政策库</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/echarts@5.4.3/dist/echarts.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        * { font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', sans-serif; }
+        .gradient-bg { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); }
+        .glass { background: rgba(255,255,255,0.95); backdrop-filter: blur(10px); }
+        .card-hover { transition: all 0.3s ease; }
+        .card-hover:hover { transform: translateY(-4px); box-shadow: 0 20px 40px rgba(0,0,0,0.15); }
+        .scrollbar-hide::-webkit-scrollbar { display: none; }
+        .scrollbar-hide { -ms-overflow-style: none; scrollbar-width: none; }
+        .map-container { position: relative; width: 100%; height: 500px; }
+        .modal-enter { animation: modalIn 0.3s ease; }
+        @keyframes modalIn {
+            from { opacity: 0; transform: scale(0.95); }
+            to { opacity: 1; transform: scale(1); }
+        }
+        .dept-tag { display: inline-block; padding: 4px 12px; border-radius: 20px; font-size: 12px; font-weight: 500; }
+        .tag-national { background: #e3f2fd; color: #1565c0; }
+        .tag-beijing { background: #fce4ec; color: #c2185b; }
+        .tag-shanghai { background: #f3e5f5; color: #7b1fa2; }
+        .tag-jiangsu { background: #e8f5e9; color: #388e3c; }
+        .tag-zhejiang { background: #fff3e0; color: #f57c00; }
+        .tag-hainan { background: #e0f7fa; color: #0097a7; }
+        .tag-xiongan { background: #f1f8e9; color: #689f38; }
+        .tag-other { background: #f5f5f5; color: #616161; }
+        .tag-shaanxi { background: #ede7f6; color: #512da8; }
+    </style>
+</head>
+<body class="bg-gray-50 min-h-screen">
+    <header class="gradient-bg text-white py-8 px-4">
+        <div class="max-w-7xl mx-auto">
+            <div class="flex items-center gap-3 mb-2">
+                <span class="text-4xl">🚀</span>
+                <h1 class="text-3xl font-bold">商业航天产业政策库</h1>
+            </div>
+            <p class="text-white/80 text-lg">收录全国各级政府部门发布的商业航天相关政策</p>
+            
+            <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mt-8">
+                <div class="glass rounded-xl p-4 text-center cursor-pointer card-hover" onclick="showPolicyModal('all')">
+                    <div class="text-3xl font-bold text-indigo-600" id="totalCount">134</div>
+                    <div class="text-gray-600 text-sm mt-1">政策总数</div>
+                </div>
+                <div class="glass rounded-xl p-4 text-center cursor-pointer card-hover" onclick="showPolicyModal('national')">
+                    <div class="text-3xl font-bold text-blue-600" id="nationalCount">-</div>
+                    <div class="text-gray-600 text-sm mt-1">国家级政策</div>
+                </div>
+                <div class="glass rounded-xl p-4 text-center cursor-pointer card-hover" onclick="showPolicyModal('local')">
+                    <div class="text-3xl font-bold text-purple-600" id="localCount">-</div>
+                    <div class="text-gray-600 text-sm mt-1">省市级政策</div>
+                </div>
+                <div class="glass rounded-xl p-4 text-center cursor-pointer card-hover" onclick="showPolicyModal('dec2025')">
+                    <div class="text-3xl font-bold text-pink-600" id="decCount">-</div>
+                    <div class="text-gray-600 text-sm mt-1">12月新政</div>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <main class="max-w-7xl mx-auto px-4 py-8">
+        <div class="flex gap-2 mb-6 border-b">
+            <button class="tab-btn px-6 py-3 font-medium text-indigo-600 border-b-2 border-indigo-600" data-tab="overview">数据概览</button>
+            <button class="tab-btn px-6 py-3 font-medium text-gray-500 hover:text-gray-700" data-tab="database">政策数据库</button>
+            <button class="tab-btn px-6 py-3 font-medium text-gray-500 hover:text-gray-700" data-tab="assistant">智能助手</button>
+            <button class="tab-btn px-6 py-3 font-medium text-gray-500 hover:text-gray-700" data-tab="add">添加政策</button>
+        </div>
+
+        <div id="overview" class="tab-content">
+            <div class="bg-white rounded-2xl shadow-lg p-6">
+                <h2 class="text-xl font-bold mb-4">📍 政策地域分布</h2>
+                <div id="chinaMap" class="map-container"></div>
+                <p class="text-gray-500 text-sm mt-4 text-center">点击省份查看该省政策详情</p>
+            </div>
+            
+            <div class="mt-8 grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-4" id="provinceList"></div>
+        </div>
+
+        <div id="database" class="tab-content hidden">
+            <div class="bg-white rounded-xl shadow p-4 mb-6 flex flex-wrap gap-4">
+                <select id="filterDept" class="px-4 py-2 border rounded-lg focus:ring-2 focus:ring-indigo-500">
+                    <option value="">全部地区</option>
+                    <option value="国家机关">国家级</option>
+                    <option value="北京市">北京市</option>
+                    <option value="上海市">上海市</option>
+                    <option value="江苏省">江苏省</option>
+                    <option value="浙江省">浙江省</option>
+                    <option value="海南省">海南省</option>
+                    <option value="雄安新区">雄安新区</option>
+                    <option value="其他地区">其他地区</option>
+                    <option value="陕西省">陕西省</option>
+                </select>
+                <input type="text" id="searchInput" placeholder="搜索政策名称..." class="px-4 py-2 border rounded-lg flex-1 min-w-[200px] focus:ring-2 focus:ring-indigo-500">
+                <button onclick="resetFilters()" class="px-4 py-2 text-gray-600 hover:text-gray-800">重置</button>
+            </div>
+            
+            <div id="policyList" class="space-y-4"></div>
+        </div>
+
+        <div id="assistant" class="tab-content hidden">
+            <div class="bg-white rounded-2xl shadow-lg h-[calc(100vh-300px)] flex flex-col">
+                <div id="chatArea" class="flex-1 overflow-y-auto p-6 space-y-4">
+                    <div class="flex items-start gap-3">
+                        <div class="w-10 h-10 rounded-full bg-indigo-100 flex items-center justify-center text-xl">🤖</div>
+                        <div class="bg-gray-100 rounded-2xl rounded-tl-none px-4 py-3 max-w-[80%]">
+                            <p>您好！我是商业航天产业政策助手。</p>
+                            <ul class="mt-2 space-y-1 text-sm text-gray-600">
+                                <li>• 查询特定地区或类型的政策</li>
+                                <li>• 对比不同地区的政策差异</li>
+                                <li>• 解读具体政策条款</li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="px-6 py-3 border-t bg-gray-50">
+                    <div class="flex gap-2 overflow-x-auto scrollbar-hide">
+                        <button onclick="askQuestion('北京有哪些商业航天政策？')" class="whitespace-nowrap px-3 py-1.5 bg-white border rounded-full text-sm hover:bg-indigo-50">北京政策</button>
+                        <button onclick="askQuestion('最新的商业航天补贴政策是什么？')" class="whitespace-nowrap px-3 py-1.5 bg-white border rounded-full text-sm hover:bg-indigo-50">最新补贴</button>
+                        <button onclick="askQuestion('科创板上市支持政策有哪些？')" class="whitespace-nowrap px-3 py-1.5 bg-white border rounded-full text-sm hover:bg-indigo-50">科创板</button>
+                    </div>
+                </div>
+                
+                <div class="p-4 border-t">
+                    <div class="flex gap-2">
+                        <input type="text" id="chatInput" placeholder="输入您的问题..." class="flex-1 px-4 py-3 border rounded-xl focus:ring-2 focus:ring-indigo-500" onkeypress="if(event.key==='Enter')sendMessage()">
+                        <button onclick="sendMessage()" class="px-6 py-3 bg-indigo-600 text-white rounded-xl hover:bg-indigo-700">发送</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div id="add" class="tab-content hidden">
+            <div class="bg-white rounded-2xl shadow-lg">
+                <div class="p-6 border-b">
+                    <h2 class="text-xl font-bold">➕ 添加新政策</h2>
+                </div>
+                <div class="p-6">
+                    <div class="grid md:grid-cols-2 gap-6">
+                        <div class="space-y-4">
+                            <div><label class="block text-sm font-medium mb-1">政策链接</label><input type="url" id="newPolicyUrl" placeholder="https://..." class="w-full px-4 py-2 border rounded-lg"></div>
+                            <div><label class="block text-sm font-medium mb-1">政策名称 *</label><input type="text" id="newPolicyName" placeholder="输入政策全称" class="w-full px-4 py-2 border rounded-lg"></div>
+                            <div class="grid grid-cols-2 gap-4">
+                                <div><label class="block text-sm font-medium mb-1">发文机关</label>
+                                    <select id="newPolicyDept" class="w-full px-4 py-2 border rounded-lg">
+                                        <option value="国家机关">国家机关</option>
+                                        <option value="北京市">北京市</option>
+                                        <option value="上海市">上海市</option>
+                                        <option value="江苏省">江苏省</option>
+                                        <option value="浙江省">浙江省</option>
+                                        <option value="海南省">海南省</option>
+                                        <option value="雄安新区">雄安新区</option>
+                                        <option value="其他地区">其他地区</option>
+                                    </select>
+                                </div>
+                                <div><label class="block text-sm font-medium mb-1">发布日期</label><input type="date" id="newPolicyDate" class="w-full px-4 py-2 border rounded-lg"></div>
+                            </div>
+                            <div><label class="block text-sm font-medium mb-1">发布机构</label><input type="text" id="newPolicyPublisher" placeholder="如：工信部" class="w-full px-4 py-2 border rounded-lg"></div>
+                            <div><label class="block text-sm font-medium mb-1">政策内容</label><textarea id="newPolicyContent" rows="6" placeholder="输入政策核心内容..." class="w-full px-4 py-2 border rounded-lg resize-none"></textarea></div>
+                            <button onclick="generateReport()" class="w-full py-3 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700">生成分析报告</button>
+                        </div>
+                        
+                        <div class="bg-gray-50 rounded-xl p-4">
+                            <h3 class="font-bold mb-3">📊 深度分析报告</h3>
+                            <div id="reportArea" class="space-y-4 h-[500px] overflow-y-auto">
+                                <div class="text-gray-400 text-center py-20"><p>填写左侧信息后点击生成</p></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <div id="policyModal" class="fixed inset-0 bg-black/50 z-50 hidden items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-4xl w-full max-h-[80vh] flex flex-col modal-enter">
+            <div class="p-6 border-b flex justify-between items-center">
+                <h3 class="text-xl font-bold" id="modalTitle">政策列表</h3>
+                <button onclick="closeModal()" class="text-gray-400 hover:text-gray-600 text-2xl">×</button>
+            </div>
+            <div id="modalContent" class="flex-1 overflow-y-auto p-6 space-y-4"></div>
+        </div>
+    </div>
+
+    <script>
+        // 政策数据（134条）
+        const policies = [
+            {"name":"《关于资本市场做好金融\"五篇大文章\"的实施意见》","dept":"国家机关","publisher":"中国证监会","date":"2025-02-07","url":"http://www.csrc.gov.cn/csrc/c100028/c7537234/content.shtml","content":"","type":"奖补、上市、税收类"},
+            {"name":"《中国证监会关于深化科创板改革服务科技创新和新质生产力发展的八条措施》","dept":"国家机关","publisher":"中国证监会","date":"2024-06-19","url":"https://mp.weixin.qq.com/s?__biz=MjM5NzUzNjE2MA==","content":"强化科创板\"硬科技\"定位，优先支持新产业新业态新技术领域突破关键核心技术的\"硬科技\"企业在科创板上市。","type":"奖补、上市、税收类"},
+            {"name":"《文昌国际航天城管理局关于鼓励航天航空产业聚集发展的扶持政策》","dept":"海南省","publisher":"文昌市","date":"2022-08-06","url":"https://mp.weixin.qq.com/s?__biz=MzU3MDE2MzQ3Nw==","content":"对新注册、迁转入驻航天城的企业实缴注册资本金5000万元以上的，按实缴注册资本的3%-5%给予奖励，最高1000万元。","type":"行业发展细则、行动计划"},
+            {"name":"《海南省金融业\"十四五\"发展规划》","dept":"海南省","publisher":"海南省人民政府","date":"2021-11-18","url":"https://www.hainan.gov.cn/hainan/szfbgtwj/202111/a1d484d1b7144a2d8aeb0612ea409dd4.shtml","content":"设立由社会资本出资、市场化运作的商业航天发展混合所有制改革基金。","type":"奖补、上市、税收类"},
+            {"name":"《文昌航天城发布11条政策鼓励科技创新》","dept":"海南省","publisher":"文昌市","date":"2021-09-19","url":"https://www.hainan.gov.cn/hainan/sxian/202109/e426ceae87b0460e97ff4b5f5e93589b.shtml","content":"设立航天科技创新专项资金，对首次认定通过的高新技术企业给予总计50万元奖励。","type":"奖补、上市、税收类"},
+            {"name":"《海南省高新技术产业\"十四五\"发展规划》","dept":"海南省","publisher":"海南省人民政府","date":"2021-07-07","url":"https://www.hainan.gov.cn/hainan/szfbgtwj/202107/35cd8540a503html","content":"重点发展航天高端装备制造、火箭研发、商业卫星及应用、航天等产业","type":"行业方向指导性文件"},
+            {"name":"《海南省\"十四五\"科技创新规划》","dept":"海南省","publisher":"海南省人民政府","date":"2021-06-08","url":"https://www.hainan.gov.cn/hainan/szfbgtwj/202106/d91bd9d89819438ea689d3a6d96fc99f.shtml","content":"引入中国航天科技集团等国内外一流航天领域创新主体，围绕航天发射、卫星应用等创新领域部署重大科技专项。","type":"行业方向指导性文件"},
+            {"name":"《海南省国民经济和社会发展第十四个五年规划和二〇三五年远景目标纲要》","dept":"海南省","publisher":"海南省人民政府","date":"2021-03-31","url":"http://plan.hainan.gov.cn/sfgw/ssiwgh/202103/2165690f08d447729cd136a677f36226.shtml","content":"以航天科技产业为主导，到2025年园区营业收入达100亿元，入驻企业达1000家。","type":"行业方向指导性文件"},
+            {"name":"《西安市\"十四五\"科技创新发展规划》","dept":"陕西省","publisher":"西安市人民政府","date":"2022-01-04","url":"http://www.xa.gov.cn/ztzl/ztzl/lwlbzt/zcwj/61dbb89df8fd1c0bdc79427f.html","content":"提升空天动力整机设计制造技术，开展氢氧发动机、固液火箭发动机、可重复使用天地往返运输系统等关键核心技术攻关。","type":"行业方向指导性文件"},
+            {"name":"《上海打造未来产业创新高地发展壮大未来产业集群行动方案》","dept":"上海市","publisher":"上海市人民政府","date":"2022-10-11","url":"https://www.shanghai.gov.cn/nw12344/20221011/3c8c02700bfd400293faf955bc33e6af.html","content":"研制低成本卫星和可重复使用运载火箭，加快宽带通信卫星发射组网及商业运营。","type":"行业方向指导性文件"},
+            {"name":"《上海市高端装备产业发展\"十四五\"规划》","dept":"上海市","publisher":"上海市经济和信息化委员会","date":"2021-11-26","url":"http://www.sheitc.sh.gov.cn/xxfw/20211214/1016bdd7be764c66ad7592af9dffd5b2.html","content":"推动商业航天产业发展，突破卫星设计、研制、组网发射和可重复使用运载等关键技术。","type":"行业方向指导性文件"},
+            {"name":"《上海市国民经济和社会发展第十四个五年规划和二〇三五年远景目标纲要》","dept":"上海市","publisher":"上海市人民政府","date":"2021-01-27","url":"https://www.shanghai.gov.cn/2035nyjmbgy/index.html","content":"推动商业航天加快发展，打造高可用、高可信、高精度的卫星应用及位置服务产业链。","type":"行业方向指导性文件"},
+            {"name":"《浙江省制造业\"智能制造\"研发费用加计扣除政策指引（2024版）》","dept":"浙江省","publisher":"国家税务总局浙江省税务局","date":"2024-04-16","url":"https://zhejiang.chinatax.gov.cn/art/2024/4/16/art_8414_83954.html","content":"","type":"奖补、上市、税收类"},
+            {"name":"《关于培育发展未来产业的指导意见》","dept":"浙江省","publisher":"浙江省人民政府","date":"2023-02-20","url":"https://www.zj.gov.cn/art/2023/2/20/art_1229019365_2458667.html","content":"深化低轨卫星互联网、高精度导航定位、高分辨率遥感技术等研究，带动卫星火箭研发设计全产业链发展。","type":"行业发展细则、行动计划"},
+            {"name":"《关于推动经济高质量发展的若干政策》","dept":"浙江省","publisher":"浙江省人民政府","date":"2023-01-17","url":"https://zjjcmspublic.oss-cn-hangzhou-zwynet-d01-a.internet.cloud.zj.gov.cn/jcms_files/jcms1/web3096/site/attach/0/363a20982e7d47afbdfa66304705ff48.pdf","content":"","type":"科技创新、资质申报类"},
+            {"name":"《关于印发浙江省\"415X\"先进制造业集群建设行动方案（2023—2027年）》","dept":"浙江省","publisher":"浙江省人民政府","date":"2023-01-17","url":"https://www.zj.gov.cn/art/2023/1/21/art_1229017138_2455512.html","content":"","type":"行业方向指导性文件"},
+            {"name":"《浙江省航空航天产业发展\"十四五\"规划》","dept":"浙江省","publisher":"浙江省发展和改革委员会","date":"2021-05-07","url":"https://www.zj.gov.cn/art/2021/7/28/art_1229540815_4695061.html","content":"浙江将以\"航空航天新兴领域、特色领域\"为重点，推动航空航天研发设计、高端制造、运营服务融合发展。","type":"行业方向指导性文件"},
+            {"name":"《北京市创新联合体组建工作指引》","dept":"北京市","publisher":"北京市科学技术委员会","date":"2023-03-16","url":"http://kw.beijing.gov.cn/art/2023/2/17/art_2386_26864.html","content":"到2025年，优先在新一代信息技术、医药健康、智能制造与装备等高精尖产业领域，布局培育20个左右具有国际影响力的创新联合体。","type":"科技创新、资质申报类"},
+            {"name":"《2023年北京市高精尖产业发展资金实施指南（第一批）》","dept":"北京市","publisher":"北京市经济和信息化局","date":"2023-02-17","url":"http://www.beijing.gov.cn/fuwu/lqfw/gggs/202302/t20230217_2919582.html","content":"对符合条件的商业航天等领域的投保企业按照不超过相关保费的50％给予补贴，单个企业年度补贴金额最高不超过1000万元。","type":"奖补、上市、税收类"},
+            {"name":"《北京经济技术开发区科技创新专项资金实施细则》","dept":"北京市","publisher":"北京经济技术开发区","date":"2023-01-10","url":"http://kfqgw.beijing.gov.cn/zwgkkfq/zcfg/zcwj/bqzc/202301/t20230110_2895630.html","content":"","type":"奖补、上市、税收类"},
+            {"name":"《大兴区支持商业航天产业发展暂行办法》","dept":"北京市","publisher":"北京市大兴区","date":"2022-03-31","url":"http://www.bjdx.gov.cn/bjsdxqrmzf/zwfw/zfwj67/zfwj/1933665/index.html","content":"按照《北京市支持卫星网络产业发展的若干措施》要求，紧抓卫星网络产业发展重大机遇，促进商业航天产业集聚发展。","type":"行业发展细则、行动计划"},
+            {"name":"《北京经济技术开发区支持星箭网络产业发展的实施办法(试行)》","dept":"北京市","publisher":"北京经济技术开发区","date":"2022-01-01","url":"http://www.beijing.gov.cn/zhengce/zhengcefagui/202204/t20220414_2677410.html","content":"支持火箭/卫星总装总测等航天高端制造环节在经开区落地。对年度产值首次突破1亿元、3亿元、5亿元、10亿元的星箭网络企业，分别给予最高100万元、300万元、500万元、1000万元的一次性奖励。","type":"行业发展细则、行动计划"},
+            {"name":"《北京市支持卫星网络产业发展的若干措施》","dept":"北京市","publisher":"北京市经济和信息化局","date":"2021-01-11","url":"http://www.beijing.gov.cn/zhengce/gfxwj/202101/t20210119_2222602.html","content":"\"十四五\"末，构建具有引领性的卫星网络星座和运营平台，形成卫星网络标准体系，打造覆盖火箭、卫星、地面终端、运营服务的卫星网络全产业链。","type":"行业发展细则、行动计划"},
+            {"name":"《北京市经济和信息化局商业航天发射保险贴费暂行办法》","dept":"北京市","publisher":"北京市经济和信息化局","date":"2020-11-26","url":"http://www.beijing.gov.cn/zhengce/zhengcefagui/202011/t20201126_2151599.html","content":"重点支持商业航天企业在京从事运载火箭、卫星生产制造，同时鼓励商业航天企业在京总部、销售、运营等经济形态。","type":"奖补、上市、税收类"},
+            {"name":"《北京市关于促进北斗技术创新和产业发展的实施方案(2020年—2022年)》","dept":"北京市","publisher":"北京市经济和信息化局","date":"2020-02-22","url":"http://www.beijing.gov.cn/zhengce/gfxwj/sj/202002/t20200224_1667898.html","content":"到2022年，北京市北斗导航与位置服务产业总体产值超过1000亿元，建设1个具有全球影响力的北斗产业创新中心。","type":"空间应用类发展指导政策"},
+            {"name":"《关于加强民用航天发射项目许可证管理有关事项的通知》","dept":"国家机关","publisher":"国防科工局","date":"2023-03-06","url":"http://www.cnsa.gov.cn/n6758823/n6758839/c6841958/content.html","content":"","type":"行业监管指导"},
+            {"name":"《生态环境卫星中长期发展规划（2021—2035年）》","dept":"国家机关","publisher":"生态环境部","date":"2022-10-26","url":"https://www.mee.gov.cn/xxgk2018/xxgk/xxgk05/202211/t20221101_998867.html","content":"","type":"空间应用类发展指导政策"},
+            {"name":"《2021中国的航天》","dept":"国家机关","publisher":"国务院","date":"2022-01-28","url":"http://www.gov.cn/zhengce/2022-01/28/content_5670920.htm","content":"未来五年，中国航天将立足新发展阶段，推动空间科学、空间技术、空间应用全面发展，开启全面建设航天强国新征程。","type":"行业方向指导性文件"},
+            {"name":"《关于大众消费领域北斗推广应用的若干意见》","dept":"国家机关","publisher":"工业和信息化部","date":"2022-01-18","url":"http://www.gov.cn/zhengce/zhengceku/2022-01/29/content_5671098.htm","content":"\"十四五\"末，突破一批关键技术和产品，培育20家以上专精特新\"小巨人\"企业及若干家制造业单项冠军企业。","type":"空间应用类发展指导政策"},
+            {"name":"《国家综合立体交通网规划纲要》","dept":"国家机关","publisher":"国务院","date":"2021-02-25","url":"http://www.gov.cn/zhengce/2021-02/24/content_5588654.htm","content":"推动卫星通信技术、新一代通信技术、高分遥感卫星、人工智能等行业应用，打造全覆盖、可替代、保安全的行业北斗高精度基础服务网。","type":"空间应用类发展指导政策"},
+            {"name":"《关于促进商业运载火箭规范有序发展的通知》","dept":"国家机关","publisher":"国防科工局","date":"2019-06-17","url":"http://www.gov.cn/xinwen/2019-06/17/content_5400951.htm","content":"鼓励商业运载火箭健康有序发展，进一步降低进入空间成本，补充和丰富进入太空的途径。","type":"行业监管指导"},
+            {"name":"《关于推动国防科技工业军民融合深度发展的意见》","dept":"国家机关","publisher":"国务院","date":"2017-12-04","url":"http://www.gov.cn/zhengce/content/2017-12/04/content_5244373.htm","content":"面向军民需求，加快空间基础设施统筹建设。加快论证实施重型运载火箭、空间核动力装置、深空探测及空间飞行器在轨服务与维护系统等一批军民融合重大工程和重大项目。","type":"行业方向指导性文件"},
+            {"name":"《国家信息化发展战略纲要》","dept":"国家机关","publisher":"国务院","date":"2016-07-27","url":"http://www.gov.cn/zhengce/2016-07/27/content_5095336.htm","content":"建设天地一体化信息网络，增强接入服务能力，推动空间与地面设施互联互通。统筹北斗卫星导航系统建设和应用，推进北斗产业化和走出去进程。","type":"空间应用类发展指导政策"},
+            {"name":"《国家创新驱动发展战略纲要》","dept":"国家机关","publisher":"国务院","date":"2016-05-19","url":"http://www.gov.cn/zhengce/2016-05/19/content_5074812.htm","content":"大力提升空间进入、利用的技术能力，完善空间基础设施，推进卫星遥感、卫星通信、导航和位置服务等技术开发应用。","type":"空间应用类发展指导政策"},
+            {"name":"《国家民用空间基础设施中长期发展规划（2015-2025年）》","dept":"国家机关","publisher":"国防科工局","date":"2015-11-24","url":"https://www.ndrc.gov.cn/xxgk/zcfb/ghwb/201510/t20151029_962171.html","content":"\"十四五\"期间，建成技术先进、全球覆盖、高效运行的国家民用空间基础设施体系，业务化、市场化、产业化发展达到国际先进水平。","type":"空间应用类发展指导政策"},
+            {"name":"《中国制造2025》","dept":"国家机关","publisher":"国务院","date":"2015-05-19","url":"http://www.gov.cn/zhengce/content/2015-05/19/content_9784.htm","content":"发展新一代运载火箭、重型运载器，提升进入空间能力。加快推进国家民用空间基础设施建设，发展新型卫星等空间平台与有效载荷。","type":"行业方向指导性文件"},
+            {"name":"《关于创新重点领域投融资机制鼓励社会投资的指导意见》","dept":"国家机关","publisher":"国务院","date":"2014-11-26","url":"http://www.gov.cn/zhengce/content/2014-11/26/content_9260.htm","content":"鼓励民间资本参与国家民用空间基础设施建设。完善民用遥感卫星数据政策，鼓励民间资本研制、发射和运营商业遥感卫星。","type":"行业监管指导"},
+            {"name":"《国家卫星导航产业中长期发展规划》","dept":"国家机关","publisher":"国务院","date":"2013-10-09","url":"http://www.gov.cn/zwgk/2013-10/09/content_2502356.htm","content":"到2020年，北斗卫星导航系统及其兼容产品在国民经济重要行业和关键领域得到广泛应用。","type":"空间应用类发展指导政策"},
+            {"name":"《民用航天发射项目许可证管理暂行办法》","dept":"国家机关","publisher":"国防科工局","date":"2002-11-21","url":"http://www.gov.cn/gongbao/content/2003/content_62252.htm","content":"","type":"行业监管指导"},
+            {"name":"《关于实施十大强企行动激发专精特新企业活力的若干措施》","dept":"北京市","publisher":"北京市经济和信息化局","date":"2023-06-13","url":"http://jxj.beijing.gov.cn/zwgk/zcwj/bjszc/202306/t20230613_3133160.html","content":"","type":"科技创新、资质申报类"},
+            {"name":"《关于支持江苏省产业技术研究院改革发展若干政策措施》","dept":"江苏省","publisher":"江苏省人民政府","date":"2023-06-30","url":"http://www.jiangsu.gov.cn/art/2023/6/29/art_84418_10937151.html","content":"支持各设区市与省产研院一体化建设运行地方产业技术研究院，以\"拨投结合\"方式实施产业重大技术创新项目。","type":"科技创新、资质申报类"},
+            {"name":"《中共中央 国务院关于促进民营经济发展壮大的意见》","dept":"国家机关","publisher":"国务院","date":"2023-07-14","url":"https://www.gov.cn/gongbao/2023/issue_10626/202308/content_6897070.html","content":"","type":"顶层规划（国家）"},
+            {"name":"《关于实施促进民营经济发展近期若干举措的通知》","dept":"国家机关","publisher":"国家发展改革委","date":"2023-07-28","url":"https://www.gov.cn/zhengce/zhengceku/202308/content_6895916.htm","content":"为了推动破解民营经济发展中面临的突出问题，激发民营经济发展活力，提振民营经济发展信心。","type":"顶层规划（国家）"},
+            {"name":"《嘉兴市人民政府关于支持科技创新九条政策意见》","dept":"浙江省","publisher":"嘉兴市","date":"2023-07-24","url":"https://zhengce.zj.gov.cn/policyweb/httpservice/showinfo.do?infoid=85ae28f8e70d423e8d62938633292dc7","content":"","type":"科技创新、资质申报类"},
+            {"name":"《嘉兴市先进制造业集群培育工程推进方案（2023—2027年）》","dept":"浙江省","publisher":"嘉兴市","date":"2023-04-06","url":"https://www.jiaxing.gov.cn/art/2023/4/6/art_1229426373_2473304.html","content":"","type":"行业发展细则、行动计划"},
+            {"name":"《嘉兴市\"315\"科技创新体系建设工程推进方案（2023—2027年）》","dept":"浙江省","publisher":"嘉兴市","date":"2023-03-30","url":"https://zhengce.zj.gov.cn/policyweb/httpservice/showinfo.do?infoid=fbf2f11e5b494ea481518de598b58f13","content":"","type":"行业发展细则、行动计划"},
+            {"name":"《江苏省航空航天产业发展三年行动计划（2023－2025年）》","dept":"江苏省","publisher":"江苏省人民政府","date":"2023-04-17","url":"http://www.jiangsu.gov.cn/art/2023/7/3/art_64797_10940465.html","content":"重点发展火箭发动机及主要结构部段、微小卫星、有效载荷和分系统研发制造。","type":"行业方向指导性文件"},
+            {"name":"《江苏省推进遥感卫星应用产业高质量发展三年行动方案》","dept":"江苏省","publisher":"江苏省工信厅","date":"2023-04-26","url":"https://gxt.jiangsu.gov.cn/art/2023/4/26/art_6278_10877199.html","content":"围绕遥感卫星应用产业链编制产业技术图谱，积极推进试点\"揭榜挂帅\"科技攻关新机制。","type":"空间应用类发展指导政策"},
+            {"name":"《关于推动战略性新兴产业融合集群发展的实施方案》","dept":"江苏省","publisher":"江苏省人民政府","date":"2023-02-16","url":"http://www.jiangsu.gov.cn/art/2023/2/24/art_46144_10766859.html","content":"聚焦新一代信息技术、生物技术、新能源、新材料、高端装备、新能源汽车、绿色环保、航空航天、海洋装备等战略性新兴产业。","type":"行业方向指导性文件"},
+            {"name":"《北京市促进未来产业创新发展实施方案》","dept":"北京市","publisher":"北京市人民政府","date":"2023-09-05","url":"https://www.beijing.gov.cn/zhengce/zhengcefagui/202309/t20230908_3255227.html","content":"在海淀、丰台、石景山、大兴、经开区等区域，重点发展商业航天、卫星网络等细分产业。","type":"行业方向指导性文件"},
+            {"name":"《关于创新信息通信行业管理优化营商环境的意见（征求意见稿）》","dept":"国家机关","publisher":"工业和信息化部","date":"2023-10-07","url":"https://www.miit.gov.cn/jgsj/xgj/scgl/art/2023/art_031b8f04befc48a38275e9fd9a6afb47.html","content":"","type":"空间应用类发展指导政策"},
+            {"name":"《关于支持海南自由贸易港建设放宽市场准入若干特别措施的意见》","dept":"国家机关","publisher":"国家发展改革委","date":"2021-04-07","url":"https://www.ndrc.gov.cn/xxgk/zcfb/tz/202104/t20210408_1271896.html","content":"支持建设融合、开放的文昌航天发射场，打造国际一流、市场化运营的航天发射场系统。","type":"行业方向指导性文件"},
+            {"name":"《上海市促进商业航天发展打造空间信息产业高地行动计划（2023—2025年）》","dept":"上海市","publisher":"上海市人民政府","date":"2023-11-20","url":"https://www.shanghai.gov.cn/nw12344/20231120/5e53f1fe1b1543f38a49153eb563cfbb.html","content":"突破液氧甲烷动力、简易维护可重复使用、软着陆飞行控制等技术瓶颈。","type":"行业方向指导性文件"},
+            {"name":"《上海市进一步推进新型基础设施建设行动方案（2023-2026年）》","dept":"上海市","publisher":"上海市人民政府","date":"2023-09-15","url":"https://www.shanghai.gov.cn/nw12344/20231018/8050cb446990454fb932136c0b20ba4d.html","content":"稳步推动实施商业星座组网，加快落实频轨资源授权，分阶段发射规模化低轨通信卫星构建低轨星座。","type":"空间应用类发展指导政策"},
+            {"name":"《关于强化金融支持举措 助力民营经济发展壮大的通知》","dept":"国家机关","publisher":"国家发展改革委","date":"2023-11-27","url":"http://www.pbc.gov.cn/zhengwugongkai/4081330/4406346/4693549/5148499/index.html","content":"","type":"顶层规划（国家）"},
+            {"name":"《中央经济工作会议》（2023年12月11日至12日）","dept":"国家机关","publisher":"国务院","date":"2023-12-11","url":"https://mp.weixin.qq.com/s/ZLhI_87pNKVxtFF58z8THQ","content":"打造生物制造、商业航天、低空经济等若干战略性新兴产业，开辟量子、生命科学等未来产业新赛道。","type":"顶层规划（国家）"},
+            {"name":"《北京市加快商业航天创新发展行动方案（2024-2028年）》","dept":"北京市","publisher":"北京市人民政府","date":"2024-01-24","url":"https://www.beijing.gov.cn/zhengce/zfwj/202401/t20240124_3544601.html","content":"","type":"行业发展细则、行动计划"},
+            {"name":"《北京经济技术开发区关于建设具有全球影响力商业航天产业高地的若干措施》","dept":"北京市","publisher":"北京经济技术开发区","date":"2024-02-04","url":"https://www.beijing.gov.cn/zhengce/zhengcefagui/202406/t20240612_3710393.html","content":"到2028年，亦庄要率先实现可重复使用火箭入轨回收复飞，形成商业航天500亿级产业集群。","type":"行业发展细则、行动计划"},
+            {"name":"《关于服务承接非首都功能疏解 培育和支持雄安新区企业挂牌上市的实施意见》","dept":"雄安新区","publisher":"雄安新区","date":"2021-11-20","url":"http://www.xiongan.gov.cn/2021-11/20/c_1211454492.htm","content":"对在上海、深圳、北京证券交易所完成首次公开发行股票并上市的企业，给予奖励资金300万元。","type":"奖补、上市、税收类"},
+            {"name":"《河北雄安新区关于支持企业创新发展的若干措施》","dept":"雄安新区","publisher":"雄安新区","date":"2021-02-10","url":"http://xiongan.gov.cn/2021-02/10/c_1211022099.htm","content":"对初次认定为国家高新技术企业的一次性给予30万元补助；对重新认定通过的一次性给予10万元补助。","type":"科技创新、资质申报类"},
+            {"name":"《关于促进\"专精特新\"企业和数字经济核心产业高质量发展的若干措施》","dept":"雄安新区","publisher":"雄安新区","date":"2022-05-18","url":"http://www.xiongan.gov.cn/2022-05/18/c_1211648250.htm","content":"首次纳入新区\"专精特新\"企业培育库的企业，一次性给予20万元奖励；首次评定为省级\"专精特新\"企业，再次给予30万元奖励。","type":"科技创新、资质申报类"},
+            {"name":"《关于培育和支持企业上市的八条措施》","dept":"雄安新区","publisher":"雄安新区","date":"2023-09-14","url":"https://baijiahao.baidu.com/s?id=1776991534744918541","content":"申请在境内A股上市的企业，进入辅导期并在河北证监局完成备案后，新区额外给予100万元补助。","type":"奖补、上市、税收类"},
+            {"name":"《河北雄安新区支持北京非首都功能疏解总部企业创新发展的六条措施》","dept":"雄安新区","publisher":"雄安新区","date":"2023-09-14","url":"http://www.xiongan.gov.cn/1211679701_16614944266551n.pdf","content":"根据实缴注册资本分档次给予最高1000万元的开办补贴，分三年按40%、30%、30%的比例给付。","type":"奖补、上市、税收类"},
+            {"name":"《关于雄安新区公司型创业投资企业有关企业所得税试点政策的通知》","dept":"雄安新区","publisher":"雄安新区","date":"2022-12-31","url":"http://www.xiongan.gov.cn/2023-10/31/c_1212295687.htm","content":"","type":"奖补、上市、税收类"},
+            {"name":"《关于推进规上工业企业培育发展工作的四条措施》","dept":"雄安新区","publisher":"雄安新区","date":"2022-11-03","url":"http://www.xiongan.gov.cn/2022-11/03/c_1211697522.htm","content":"对首次提升规模或新建投产纳统的规模以上工业企业，给予20万元奖励，分两年兑现。","type":"科技创新、资质申报类"},
+            {"name":"《关于打造创新高地和创业热土聚集新人才的若干措施》","dept":"雄安新区","publisher":"雄安新区","date":"2021-11-08","url":"http://www.xiongan.gov.cn/2023-11/08/c_1212298825.htm","content":"围绕新一代信息技术、现代生命科学和生物技术、新材料，以及空天信息等重点发展产业，积极引进顶尖科学家到雄安工作，给予2000-5000万元科研经费和300万元生活补贴。","type":"人才类"},
+            {"name":"《关于加快空天信息产业发展的十条措施》","dept":"雄安新区","publisher":"雄安新区","date":"","url":"","content":"对新落户实缴注册资本5000万元以上并经认定为空天信息产业链重点企业的，按照不超过实缴注册资本的1%给予一次性补助，最高不超过1000万元。","type":"行业发展细则、行动计划"},
+            {"name":"《无锡市市场监管部门促进民营经济发展壮大的若干措施》","dept":"江苏省","publisher":"无锡市","date":"2024-01-19","url":"https://www.wuxi.gov.cn/doc/2024/01/19/4181621.shtml","content":"实施质量品牌创优工程，聚焦\"465\"现代产业集群和\"3010\"重点产业链建设，建立以全市创新型中小企业、专精特新中小企业等为重点的品牌培育库。","type":"行业发展细则、行动计划"},
+            {"name":"《关于组织申报2024年度市级绿色建筑发展专项资金示范项目的通知》","dept":"江苏省","publisher":"无锡市","date":"2024-03-15","url":"https://www.wuxi.gov.cn/doc/2024/03/15/4211280.shtml","content":"","type":"科技创新、资质申报类"},
+            {"name":"《关于印发无锡市推进民营企业科技自立自强行动方案等文件的通知》","dept":"江苏省","publisher":"无锡市","date":"2024-02-29","url":"https://www.wuxi.gov.cn/doc/2024/02/19/4185568.shtml","content":"推动民营企业融入现代产业集群建设，做强物联网、集成电路、生物医药等地标产业，壮大高端装备等优势产业，培育人工智能和元宇宙、量子科技等未来产业。","type":"行业发展细则、行动计划"},
+            {"name":"《关于实施专精特新企业就业创业扬帆计划的通知》","dept":"江苏省","publisher":"无锡市","date":"2033-12-21","url":"https://www.wuxi.gov.cn/doc/2023/12/21/4140518.shtml","content":"","type":"行业发展细则、行动计划"},
+            {"name":"《北京市经济和信息化局关于组织开展2023年度第三批北京市市级企业技术中心创建工作的通知》","dept":"北京市","publisher":"北京市经济和信息化局","date":"2033-10-20","url":"https://www.beijing.gov.cn/zhengce/zhengcefagui/202310/t20231020_3283741.html","content":"","type":"科技创新、资质申报类"},
+            {"name":"《关于组织2024年度江苏省制造强省建设专项资金项目申报的通知》","dept":"江苏省","publisher":"江苏省","date":"2024-03-22","url":"http://gxt.jiangsu.gov.cn/art/2024/3/22/art_6278_11198924.html","content":"","type":"科技创新、资质申报类"},
+            {"name":"《浙江省经济和信息化厅 浙江省财政厅关于组织实施2024年度生产制造方式转型示范项目计划的通知》","dept":"浙江省","publisher":"浙江省","date":"2023-10-16","url":"https://jxt.zj.gov.cn/art/2023/10/24/art_1582899_25819.html","content":"","type":"科技创新、资质申报类"},
+            {"name":"《加快科技创新引领未来产业发展\"5个100\"行动方案（2024-2026年）》","dept":"江苏省","publisher":"江苏省","date":"2024-03-04","url":"http://kxjst.jiangsu.gov.cn/art/2024/3/4/art_82571_11167490.html","content":"着力推进100项重大前沿技术攻关，培育100家未来科技创新示范企业，升级100家未来产业科创园区，开发100个前沿技术应用场景，研制100项未来产业标准规范。","type":"科技创新、资质申报类"},
+            {"name":"《关于开展2024年前沿技术指南建议和重大研发需求调研的通知》","dept":"江苏省","publisher":"江苏省","date":"2023-11-24","url":"http://kxjst.jiangsu.gov.cn/art/2023/11/28/art_82568_11083096.html","content":"指南建议和重大研发需求应面向国际前沿和未来产业，有利于发挥我省基础和优势。","type":"科技创新、资质申报类"},
+            {"name":"《湖州市人民政府关于印发进一步加快推动经济高质量发展若干政策的通知》","dept":"浙江省","publisher":"湖州市","date":"2024-02-19","url":"http://www.huzhou.gov.cn/art/2024/2/19/art_1229561841_1676114.html","content":"支持开展关键核心技术攻关，加大高新技术企业培育力度，推动企业加大研发投入。","type":"科技创新、资质申报类"},
+            {"name":"《关于征集2024年湖州市重点研发计划项目和\"揭榜挂帅\"项目申报指南建议的通知》","dept":"浙江省","publisher":"湖州市","date":"2024-03-15","url":"http://kjj.huzhou.gov.cn/art/2024/3/15/art_1229209483_58936665.html","content":"重点研发计划项目聚焦省\"315\"科技创新体系建设和我市重点产业集群发展需求。","type":"科技创新、资质申报类"},
+            {"name":"《关于强化企业科技创新主体地位加快科技企业高质量发展的实施意见（2023—2027年）》","dept":"浙江省","publisher":"浙江省","date":"2023-11-14","url":"https://kjt.zj.gov.cn/art/2023/11/17/art_1229080140_2496539.html","content":"深化省技术创新中心体系建设，完善企业研发机构梯度培育体系，加强省级企业研发机构建设与管理。","type":"科技创新、资质申报类"},
+            {"name":"《省工业和信息化厅关于组织开展2024年度省级专精特新中小企业（第一批）申报认定工作的通知》","dept":"江苏省","publisher":"江苏省","date":"2024-03-15","url":"https://gxt.jiangsu.gov.cn/art/2024/3/14/art_6278_11177045.html","content":"","type":"科技创新、资质申报类"},
+            {"name":"《北京经济技术开发区支持企业设备购置与更新改造实施方案》","dept":"北京市","publisher":"北京经济技术开发区","date":"2023-12-20","url":"https://kfqgw.beijing.gov.cn/zwgkkfq/zcfg/zcwj/bqzc/202401/t20240111_3532646.html","content":"对符合申报要求的项目，给予一定比例贷款贴息或投资补助。","type":"奖补、上市、税收类"},
+            {"name":"《关于进一步促进专精特新、高新技术企业高质量发展的若干措施》","dept":"北京市","publisher":"北京经济技术开发区","date":"2023-11-29","url":"https://kfqgw.beijing.gov.cn/zwgkkfq/zcfg/zcwj/bqzc/202311/t20231130_3328766.html","content":"对新迁入、首次获得认定或有效期满通过复核的国家专精特新\"小巨人\"企业，给予一次性资金奖励50万元。","type":"奖补、上市、税收类"},
+            {"name":"《北京经济技术开发区关于巩固和增强经济回升向好态势的若干措施》","dept":"北京市","publisher":"北京经济技术开发区","date":"2024-01-17","url":"https://www.beijing.gov.cn/zhengce/zhengcefagui/202401/t20240129_3548336.html","content":"鼓励工业企业2024年第一季度产值实现正增长，按第一季度产值增量部分的0.5%给予支持。","type":"奖补、上市、税收类"},
+            {"name":"《北京经济技术开发区支持高精尖产业人才创新创业实施办法（2.0版）》","dept":"北京市","publisher":"北京经济技术开发区","date":"2024-02-02","url":"https://kfqgw.beijing.gov.cn/zwgkkfq/zcfg/zcjd/202402/t20240202_3553908.html","content":"","type":"人才类"},
+            {"name":"《北京经济技术开发区关于做好\"人才十条\"2.0政策兑现工作的通知》","dept":"北京市","publisher":"北京经济技术开发区","date":"2024-02-02","url":"https://kfqgw.beijing.gov.cn/zwgkkfq/2024zcwj/202404/t20240415_3619096.html","content":"","type":"人才类"},
+            {"name":"《国家重点研发计划管理暂行办法》","dept":"国家机关","publisher":"科技部、财政部","date":"2024-04-01","url":"https://www.most.gov.cn/xxgk/xinxifenlei/fdzdgknr/fgzc/gfxwj/gfxwj2024/202404/t20240422_190406.html","content":"国家重点研发计划面向产业核心竞争力、整体自主创新能力和国家安全的战略性、基础性、前瞻性重大科学问题、关键共性技术和产品研发。","type":"科技创新、资质申报类"},
+            {"name":"《关于发布2024年度北京市自然科学基金商业航天领域联合基金项目指南的通知》","dept":"北京市","publisher":"北京市自然科学基金委员会办公室","date":"2024-04-29","url":"https://kw.beijing.gov.cn/art/2024/4/29/art_736_675528.html","content":"商业航天领域指南针对5家联合基金企业合作方的实际需求，围绕可复用火箭总体设计、火箭推进技术等领域关键科学问题开展布局。","type":"科技创新、资质申报类"},
+            {"name":"《海淀区建设商业航天创新高地行动计划（2024-2028年）》","dept":"北京市","publisher":"北京市海淀区","date":"2024-04-29","url":"https://baijiahao.baidu.com/s?id=1797672366601537854","content":"","type":"行业发展细则、行动计划"},
+            {"name":"《关于征集2024年首台（套）重大技术装备产品的通知》","dept":"北京市","publisher":"北京市人民政府","date":"2024-05-15","url":"https://www.beijing.gov.cn/zhengce/zhengcefagui/202404/t20240423_3632562.html","content":"","type":"科技创新、资质申报类"},
+            {"name":"《浙江省加快打造民营经济总部高地工作方案（试行）》","dept":"浙江省","publisher":"浙江省","date":"2024-02-20","url":"https://www.zj.gov.cn/art/2024/2/23/art_1229214070_2513325.html","content":"","type":"行业发展细则、行动计划"},
+            {"name":"《关于组织开展2024年北京市高精尖产业发展资金申请工作（第二批）的通知》","dept":"北京市","publisher":"北京市经济和信息化局","date":"2024-04-18","url":"https://zhengce.beijing.gov.cn/#/notice/1232999749863223296","content":"","type":"科技创新、资质申报类"},
+            {"name":"《山东省航空航天产业发展规划》","dept":"其他地区","publisher":"山东省","date":"2024-02-01","url":"http://www.shandong.gov.cn/art/2024/2/1/art_267492_63801.html","content":"","type":"行业方向指导性文件"},
+            {"name":"《广州南沙新区（自贸片区）促进商业航天产业高质量发展扶持办法》","dept":"其他地区","publisher":"广州南沙开发区","date":"2023-12-20","url":"https://www.gzns.gov.cn/zwgk/zcwjjjd/zcwj/content/post_9407335.html","content":"","type":"行业发展细则、行动计划"},
+            {"name":"《广州市工业和信息化发展\"十四五\"规划》","dept":"其他地区","publisher":"广州市","date":"2022-06-02","url":"https://www.gz.gov.cn/zfjg/gzsrmzfbgt/qtwj/content/post_8318798.html","content":"","type":"行业方向指导性文件"},
+            {"name":"《深圳市人民政府关于发展壮大战略性新兴产业集群和培育发展未来产业的意见》","dept":"其他地区","publisher":"深州市","date":"2022-06-27","url":"https://www.sz.gov.cn/zfgb/2022/gb1248/content/post_9918806.html","content":"","type":"行业发展细则、行动计划"},
+            {"name":"《广州市战略性新兴产业发展\"十四五\"规划》","dept":"其他地区","publisher":"广州市","date":"2023-03-23","url":"https://www.gz.gov.cn/zfjg/gzsrmzfbgt/qtwj/content/post_8175865.html","content":"","type":"行业发展细则、行动计划"},
+            {"name":"《湖北省航空航天产业发展\"十四五\"规划》","dept":"其他地区","publisher":"湖北省","date":"2022-01-11","url":"https://www.hbjmrh.gov.cn/gk/xxgk/zcfg/24191.htm","content":"","type":"行业方向指导性文件"},
+            {"name":"《成都市促进卫星互联网与卫星应用产业发展专项政策》","dept":"其他地区","publisher":"成都市","date":"2024-01-18","url":"https://cdjx.chengdu.gov.cn/cdsjxw/c160796/2024-01/18/content_27b5c3193f1f43ccb22c49bf4b2398d3.shtml","content":"","type":"行业发展细则、行动计划"},
+            {"name":"《重庆市人民政府关于加快推进以卫星互联网为引领的空天信息产业高质量发展的意见》","dept":"其他地区","publisher":"重庆市","date":"2023-03-06","url":"https://www.cq.gov.cn/zwgk/zfxxgkml/szfwj/qtgw/202303/t20230306_11715948.html","content":"","type":"行业发展细则、行动计划"},
+            {"name":"《合肥市加快推进空天信息产业高质量发展若干政策》","dept":"其他地区","publisher":"合肥市","date":"2022-07-28","url":"https://www.hefei.gov.cn/xxgk/szfgb/2022/dqh/szfbgswj/107930470.html","content":"","type":"行业发展细则、行动计划"},
+            {"name":"《河南省卫星产业发展规划》","dept":"其他地区","publisher":"河南省","date":"2022-09-11","url":"https://fgw.henan.gov.cn/2022/09-19/2609192.html","content":"","type":"行业方向指导性文件"},
+            {"name":"《关于印发河南省卫星及应用产业发展行动计划（2022-2025年）的通知》","dept":"其他地区","publisher":"河南省","date":"2022-10-13","url":"https://gxt.henan.gov.cn/2022/10-13/2623299.html","content":"","type":"行业方向指导性文件"},
+            {"name":"《关于加快推动河北省低空制造业高质量发展的若干措施》","dept":"其他地区","publisher":"河北省","date":"2024-05-31","url":"https://gxt.hebei.gov.cn/hbgyhxxht/xwzx32/tzgg83/961988/index.html","content":"","type":"行业方向指导性文件"},
+            {"name":"《济南市空天信息产业高质量发展行动计划（2024—2027年）》","dept":"其他地区","publisher":"陕西省","date":"2024-05-29","url":"http://www.jinan.gov.cn/art/2024/5/31/art_2615_4981608.html","content":"","type":"行业方向指导性文件"},
+            {"name":"《湖北省突破性发展商业航天行动计划（2024—2028年）》","dept":"其他地区","publisher":"湖北省","date":"2024-05-10","url":"https://mp.weixin.qq.com/s?__biz=MzU3MDE2MzQ3Nw==","content":"","type":"行业方向指导性文件"},
+            {"name":"《关于印发2024年河南省卫星及应用产业发展工作方案的通知》","dept":"其他地区","publisher":"河南省","date":"2024-04-01","url":"https://gxt.henan.gov.cn/2024/04-01/2972085.html","content":"","type":"行业方向指导性文件"},
+            {"name":"《关于发挥政府投资带动放大效应加快培育发展新动能若干措施》","dept":"北京市","publisher":"北京市人民政府","date":"2024-06-28","url":"https://www.beijing.gov.cn/ywdt/gzdt/202406/t20240628_3731071.html","content":"","type":"行业方向指导性文件"},
+            {"name":"《信息通信行业发展规划（2016-2020年）》","dept":"国家机关","publisher":"工业和信息化部","date":"","url":"https://baike.baidu.com/item/信息通信行业发展规划","content":"","type":""},
+            {"name":"《关于开展新设市级政府投资基金储备项目常态化征集的通知》","dept":"北京市","publisher":"北京市科学技术委员会","date":"2024-07-09","url":"https://kw.beijing.gov.cn/art/2024/7/10/art_10704_3176.html","content":"","type":"科技创新、资质申报类"},
+            {"name":"《关于组织未来产业领域潜力单位开展创新项目建设工作的通知》","dept":"北京市","publisher":"北京市经济和信息化局","date":"2024-06-21","url":"https://jxj.beijing.gov.cn/jxdt/tzgg/202406/t20240621_3723870.html","content":"","type":"科技创新、资质申报类"},
+            {"name":"《武汉市推进商业航天突破性发展若干措施》","dept":"其他地区","publisher":"武汉市","date":"2024-07-16","url":"https://www.wuhan.gov.cn/gwfbpt/szf/whsrmzf/202407/t20240716_2429192.shtml","content":"","type":"行业发展细则、行动计划"},
+            {"name":"《工业和信息化部等七部门关于推动未来产业创新发展的实施意见》","dept":"国家机关","publisher":"工业和信息化部","date":"2024-01-18","url":"https://www.gov.cn/zhengce/zhengceku/202401/content_6929021.htm","content":"","type":"顶层规划（国家）"},
+            {"name":"《中国证监会关于资本市场服务科技企业高水平发展的十六项措施》","dept":"国家机关","publisher":"中国证监会","date":"2024-04-19","url":"http://www.csrc.gov.cn/csrc/c100028/c7474995/content.shtml","content":"","type":"科技创新、资质申报类"},
+            {"name":"《我国支持科技创新主要税费优惠政策指引》","dept":"国家机关","publisher":"","date":"2024-03-24","url":"https://www.gov.cn/lianbo/bumen/202403/content_6941145.htm","content":"","type":"奖补、上市、税收类"},
+            {"name":"《关于强化企业创新主体地位加强产业科技创新体系建设的意见》","dept":"浙江省","publisher":"浙江省人民政府","date":"2024-03-27","url":"https://www.jiaxing.gov.cn/art/2024/3/27/art_1229612575_59637482.html","content":"","type":"科技创新、资质申报类"},
+            {"name":"《关于促进微小卫星有序发展和加强安全管理的通知》","dept":"国家机关","publisher":"国防科工局","date":"2021-05-11","url":"https://www.sastind.gov.cn/n10086167/n10086216/c10401866/content.html","content":"","type":"空间应用类发展指导政策"},
+            {"name":"《加快河北省战略性新兴产业融合集群发展行动方案（2023-2027年）》","dept":"其他地区","publisher":"河北省","date":"2023-04-10","url":"https://www.hebei.gov.cn/columns/3d33a20b-4271-4b3b-8cae-3664e980d262/202304/10/fbdc2ead-4f8b-11ee-beb8-6018954d7f6f.html","content":"","type":"行业发展细则、行动计划"},
+            {"name":"中共北京市委贯彻《中共中央关于进一步全面深化改革、推进中国式现代化的决定》的实施意见","dept":"北京市","publisher":"北京市人民政府","date":"2024-09-20","url":"https://mp.weixin.qq.com/s?__biz=MjM5Njc5MjIzMw==","content":"","type":"顶层规划（国家）"},
+            {"name":"《广东省推动商业航天高质量发展行动方案（2024—2028年）》","dept":"其他地区","publisher":"广东省","date":"2024-10-14","url":"https://www.gd.gov.cn/gdywdt/zwzt/kjzlzq/zcsd/content/post_4510118.html","content":"","type":"行业方向指导性文件"},
+            {"name":"《陕西省培育千亿级商业航天产业创新集群行动计划》","dept":"其他地区","publisher":"陕西省","date":"2024-10-24","url":"https://sndrc.shaanxi.gov.cn/pub/sxfgwyh/fgwj/sfzggwwj/2024/202410/P020241024637986185992.pdf","content":"","type":"行业方向指导性文件"},
+            {"name":"《国家空间科学中长期发展规划（2024—2050年）》","dept":"国家机关","publisher":"中国科学院、国家航天局","date":"2024-10-15","url":"https://www.gov.cn/lianbo/bumen/202410/content_6980618.htm","content":"","type":"空间应用类发展指导政策"},
+            {"name":"《四川省商业航天高质量发展行动计划(2025—2030年)》","dept":"其他地区","publisher":"四川省","date":"2025-04-30","url":"https://www.sc.gov.cn/10462/10464/13298/14097/2025/4/30/0f472b989a2b4e75a2a056ac771d7316.shtml","content":"","type":"行业方向指导性文件"},
+            {"name":"《广东省推动商业航天高质量发展若干政策措施（2025—2028年）》","dept":"其他地区","publisher":"广东省","date":"2025-08-19","url":"https://www.gd.gov.cn/zzzq/zxzc/content/post_4760519.html","content":"","type":"行业方向指导性文件"},
+            {"name":"《关于加强商业航天项目质量监督管理工作的通知》","dept":"国家机关","publisher":"国家航天局","date":"2025-07-16","url":"https://www.sastind.gov.cn/n10086167/n10086216/c10690042/content.html","content":"","type":"顶层规划（国家）"},
+            {"name":"《无锡市加快培育发展未来产业的实施意见》","dept":"江苏省","publisher":"无锡市","date":"2024-05-28","url":"https://www.wuxi.gov.cn/doc/2024/05/28/4318094.shtml","content":"","type":"行业方向指导性文件"},
+            {"name":"《江苏省政府关于加快培育发展未来产业的指导意见》","dept":"江苏省","publisher":"江苏省","date":"2023-12-11","url":"https://www.jiangsu.gov.cn/art/2023/12/11/art_64797_11095091.html","content":"","type":"行业方向指导性文件"},
+            {"name":"《上海市关于加快培育商业航天先进制造业集群的若干措施》","dept":"上海市","publisher":"上海市经济信息化委","date":"2025-04-24","url":"https://www.sheitc.sh.gov.cn/cyfz/20250424/822fed5c1b13459a93be500155a61a1f.html","content":"系统优化布局商业航天产业，构建\"火箭-卫星-终端-服务\"全产业链集聚发展生态，全面建设重复使用火箭创新高地、低成本商业卫星规模制造高地、重点行业应用服务高地。","type":"行业方向指导性文件"},
+            {"name":"《关于在科创板设置科创成长层 增强制度包容性适应性的意见》","dept":"国家机关","publisher":"中国证监会","date":"2025-06-18","url":"https://www.gov.cn/zhengce/zhengceku/202506/content_7028576.htm","content":"扩大第五套标准适用范围，支持人工智能、商业航天、低空经济等更多前沿科技领域企业适用科创板第五套上市标准。","type":"奖补、上市、税收类"},
+            {"name":"《关于优化完善地方政府专项债券管理机制的意见》","dept":"国家机关","publisher":"国务院办公厅","date":"2024-12-22","url":"https://www.gov.cn/gongbao/2025/issue_11786/202501/content_6997031.html","content":"将信息技术、新材料、生物制造、数字经济、低空经济、量子科技、生命科学、商业航天、北斗等新兴产业基础设施纳入专项债券用作项目资本金范围。","type":"顶层规划（国家）"},
+            {"name":"《国家国防科工局关于促进商业航天测控规范有序发展的通知》","dept":"国家机关","publisher":"国家国防科工局","date":"2025-03-14","url":"https://www.cnsa.gov.cn/n6758823/n6758839/c10653040/content.html","content":"","type":"行业监管指导"},
+            {"name":"《闵行区关于支持商业航天产业 高质量发展的若干政策》","dept":"上海市","publisher":"闵行区经济委员会","date":"2025-07-14","url":"https://zwgk.shmh.gov.cn/mh-xxgk-cms/website/mh_xxgk/xxgk_jywyh_bmwj_bbmf/content/4aa3b03e-7142-4856-b441-7be373abf69c.htm","content":"","type":"行业发展细则、行动计划"},
+            {"name":"《海南省加快构建具有特色和优势现代化产业体系三年行动方案 （2025-2027年）》","dept":"海南省","publisher":"海南省人民政府","date":"2025-08-04","url":"https://en.hainan.gov.cn/hainan/szfbgtwj/202508/a15999332a89400b812a837d8e7dbe19.shtml","content":"着力培育文昌国际航天城航天产业集群，建设航天重大科创基地，壮大火箭链、卫星链、数据链。推动商业航天发射场核心能力提升。","type":"行业方向指导性文件"},
+            {"name":"《工业和信息化部关于优化业务准入促进卫星通信产业发展的指导意见》","dept":"国家机关","publisher":"工业和信息化部","date":"2025-08-25","url":"https://www.gov.cn/zhengce/zhengceku/202508/content_7038032.htm","content":"","type":"行业发展细则、行动计划"},
+            {"name":"","dept":"国家机关","publisher":"","date":"","url":"","content":"","type":""}
+        ];
+
+        // 初始化
+        document.addEventListener('DOMContentLoaded', function() {
+            updateStats();
+            renderPolicyList();
+            updateProvinceList();
+            setupTabs();
+            initMap();
+            setupFilters();
+        });
+
+        function updateStats() {
+            document.getElementById('nationalCount').textContent = policies.filter(p => p.dept === '国家机关').length;
+            document.getElementById('localCount').textContent = policies.filter(p => p.dept !== '国家机关' && p.dept).length;
+            document.getElementById('decCount').textContent = policies.filter(p => p.date && p.date.startsWith('2025-12')).length;
+        }
+
+        function getTagClass(dept) {
+            const map = { '国家机关': 'national', '北京市': 'beijing', '上海市': 'shanghai', '江苏省': 'jiangsu', '浙江省': 'zhejiang', '海南省': 'hainan', '雄安新区': 'xiongan', '陕西省': 'shaanxi' };
+            return map[dept] || 'other';
+        }
+
+        function renderPolicyList() {
+            const container = document.getElementById('policyList');
+            container.innerHTML = policies.filter(p => p.name).map(p => `
+                <div class="bg-white rounded-xl shadow p-6 hover:shadow-lg transition-shadow">
+                    <div class="flex justify-between items-start mb-3">
+                        <h3 class="font-bold text-lg">${p.name}</h3>
+                        <span class="dept-tag tag-${getTagClass(p.dept)}">${p.dept || '其他'}</span>
+                    </div>
+                    <div class="flex gap-4 text-sm text-gray-500 mb-3">
+                        <span>📋 ${p.publisher || '未知'}</span>
+                        <span>📅 ${p.date || '未知'}</span>
+                    </div>
+                    <p class="text-gray-600 mb-4">${p.content || '暂无内容'}</p>
+                    ${p.url ? `<a href="${p.url}" target="_blank" class="inline-flex items-center text-indigo-600 hover:text-indigo-800 font-medium">查看官方原文 →</a>` : ''}
+                </div>
+            `).join('');
+        }
+
+        function updateProvinceList() {
+            const provinceCounts = {};
+            policies.forEach(p => {
+                if (p.dept) {
+                    const prov = getProvinceFromDept(p.dept);
+                    provinceCounts[prov] = (provinceCounts[prov] || 0) + 1;
+                }
+            });
+            
+            document.getElementById('provinceList').innerHTML = Object.entries(provinceCounts)
+                .sort((a, b) => b[1] - a[1])
+                .map(([prov, count]) => `
+                    <div class="bg-white rounded-xl shadow p-4 text-center cursor-pointer hover:shadow-lg transition-shadow" onclick="showProvincePolicies('${prov}')">
+                        <div class="text-2xl font-bold text-indigo-600">${count}</div>
+                        <div class="text-sm text-gray-600">${prov}</div>
+                    </div>
+                `).join('');
+        }
+
+        function getProvinceFromDept(dept) {
+            const map = { '北京市': '北京', '上海市': '上海', '江苏省': '江苏', '浙江省': '浙江', '海南省': '海南', '陕西省': '陕西', '雄安新区': '河北', '国家机关': '北京' };
+            return map[dept] || dept;
+        }
+
+        function setupTabs() {
+            document.querySelectorAll('.tab-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    document.querySelectorAll('.tab-btn').forEach(b => {
+                        b.classList.remove('text-indigo-600', 'border-b-2', 'border-indigo-600');
+                        b.classList.add('text-gray-500');
+                    });
+                    btn.classList.remove('text-gray-500');
+                    btn.classList.add('text-indigo-600', 'border-b-2', 'border-indigo-600');
+                    document.querySelectorAll('.tab-content').forEach(c => c.classList.add('hidden'));
+                    document.getElementById(btn.dataset.tab).classList.remove('hidden');
+                });
+            });
+        }
+
+        function setupFilters() {
+            document.getElementById('filterDept')?.addEventListener('change', filterPolicies);
+            document.getElementById('searchInput')?.addEventListener('input', filterPolicies);
+        }
+
+        function filterPolicies() {
+            const dept = document.getElementById('filterDept').value;
+            const search = document.getElementById('searchInput').value.toLowerCase();
+            
+            let filtered = policies.filter(p => p.name);
+            if (dept) filtered = filtered.filter(p => p.dept === dept);
+            if (search) filtered = filtered.filter(p => p.name.toLowerCase().includes(search));
+            
+            const container = document.getElementById('policyList');
+            container.innerHTML = filtered.map(p => `
+                <div class="bg-white rounded-xl shadow p-6 hover:shadow-lg transition-shadow">
+                    <div class="flex justify-between items-start mb-3">
+                        <h3 class="font-bold text-lg">${p.name}</h3>
+                        <span class="dept-tag tag-${getTagClass(p.dept)}">${p.dept || '其他'}</span>
+                    </div>
+                    <div class="flex gap-4 text-sm text-gray-500 mb-3">
+                        <span>📋 ${p.publisher || '未知'}</span>
+                        <span>📅 ${p.date || '未知'}</span>
+                    </div>
+                    <p class="text-gray-600 mb-4">${p.content || '暂无内容'}</p>
+                    ${p.url ? `<a href="${p.url}" target="_blank" class="inline-flex items-center text-indigo-600 hover:text-indigo-800 font-medium">查看官方原文 →</a>` : ''}
+                </div>
+            `).join('');
+        }
+
+        function resetFilters() {
+            document.getElementById('filterDept').value = '';
+            document.getElementById('searchInput').value = '';
+            renderPolicyList();
+        }
+
+        function initMap() {
+            const chart = echarts.init(document.getElementById('chinaMap'));
+            const provinceData = {};
+            policies.forEach(p => {
+                if (p.dept) {
+                    const province = getProvinceFromDept(p.dept);
+                    provinceData[province] = (provinceData[province] || 0) + 1;
+                }
+            });
+            
+            const data = Object.entries(provinceData).map(([name, value]) => ({ name, value }));
+            
+            fetch('https://geo.datav.aliyun.com/areas_v3/bound/100000_full.json')
+                .then(res => res.json())
+                .then(geoJson => {
+                    echarts.registerMap('china', geoJson);
+                    chart.setOption({
+                        tooltip: { trigger: 'item', formatter: '{b}<br/>政策数量: {c}' },
+                        visualMap: { min: 0, max: 15, left: 'left', top: 'bottom', text: ['高', '低'], calculable: true, inRange: { color: ['#e0e7ff', '#3730a3'] } },
+                        series: [{ name: '政策数量', type: 'map', map: 'china', roam: true, emphasis: { label: { show: true }, itemStyle: { areaColor: '#fbbf24' } }, data: data }]
+                    });
+                    chart.on('click', params => { showProvincePolicies(params.name); });
+                });
+        }
+
+        function showProvincePolicies(province) {
+            const deptMap = { '北京': ['北京市', '国家机关'], '上海': ['上海市'], '江苏': ['江苏省'], '浙江': ['浙江省'], '海南': ['海南省'], '陕西': ['陕西省'], '河北': ['雄安新区'] };
+            const depts = deptMap[province] || [];
+            const filtered = policies.filter(p => depts.includes(p.dept) && p.name);
+            showModal(`${province} (${filtered.length}条)`, filtered);
+        }
+
+        function showPolicyModal(type) {
+            let filtered = policies.filter(p => p.name);
+            let title = '';
+            if (type === 'national') { filtered = filtered.filter(p => p.dept === '国家机关'); title = '国家级政策'; }
+            else if (type === 'local') { filtered = filtered.filter(p => p.dept !== '国家机关'); title = '省市级政策'; }
+            else if (type === 'dec2025') { filtered = filtered.filter(p => p.date && p.date.startsWith('2025-12')); title = '12月新政'; }
+            else { title = '全部政策'; }
+            showModal(`${title} (${filtered.length}条)`, filtered);
+        }
+
+        function showModal(title, policyList) {
+            document.getElementById('modalTitle').textContent = title;
+            document.getElementById('modalContent').innerHTML = policyList.map(p => `
+                <div class="border rounded-xl p-4 hover:shadow-md transition-shadow">
+                    <div class="flex justify-between items-start mb-2">
+                        <h4 class="font-bold text-lg">${p.name}</h4>
+                        <span class="dept-tag tag-${getTagClass(p.dept)}">${p.dept || '其他'}</span>
+                    </div>
+                    <div class="text-sm text-gray-500 mb-2">
+                        <span class="mr-4">📋 ${p.publisher || '未知'}</span>
+                        <span>📅 ${p.date || '未知'}</span>
+                    </div>
+                    <p class="text-gray-600 text-sm mb-3">${p.content || '暂无内容'}</p>
+                    ${p.url ? `<a href="${p.url}" target="_blank" class="text-indigo-600 hover:text-indigo-800 text-sm font-medium">查看原文 →</a>` : ''}
+                </div>
+            `).join('');
+            document.getElementById('policyModal').classList.remove('hidden');
+            document.getElementById('policyModal').classList.add('flex');
+        }
+
+        function closeModal() {
+            document.getElementById('policyModal').classList.add('hidden');
+            document.getElementById('policyModal').classList.remove('flex');
+        }
+
+        function askQuestion(q) {
+            document.getElementById('chatInput').value = q;
+            sendMessage();
+        }
+
+        function sendMessage() {
+            const input = document.getElementById('chatInput');
+            const message = input.value.trim();
+            if (!message) return;
+            
+            addMessage(message, 'user');
+            input.value = '';
+            
+            setTimeout(() => {
+                const reply = generateReply(message);
+                addMessage(reply, 'bot');
+            }, 500);
+        }
+
+        function addMessage(text, sender) {
+            const chatArea = document.getElementById('chatArea');
+            const isBot = sender === 'bot';
+            chatArea.innerHTML += `
+                <div class="flex items-start gap-3 ${isBot ? '' : 'flex-row-reverse'}">
+                    <div class="w-10 h-10 rounded-full ${isBot ? 'bg-indigo-100' : 'bg-gray-200'} flex items-center justify-center text-xl">${isBot ? '🤖' : '👤'}</div>
+                    <div class="${isBot ? 'bg-gray-100 rounded-tl-none' : 'bg-indigo-600 text-white rounded-tr-none'} rounded-2xl px-4 py-3 max-w-[80%]">${text}</div>
+                </div>
+            `;
+            chatArea.scrollTop = chatArea.scrollHeight;
+        }
+
+        function generateReply(message) {
+            if (message.includes('北京')) {
+                const beijingPolicies = policies.filter(p => p.dept === '北京市' && p.name);
+                return `北京目前有${beijingPolicies.length}条商业航天相关政策，主要包括：<br><br>` + beijingPolicies.slice(0, 3).map(p => `• ${p.name}`).join('<br>');
+            }
+            if (message.includes('最新') || message.includes('最近')) {
+                const recent = policies.filter(p => p.name).sort((a, b) => new Date(b.date || 0) - new Date(a.date || 0)).slice(0, 3);
+                return `最新发布的政策：<br><br>` + recent.map(p => `• ${p.name}（${p.date || '未知'}）`).join('<br>');
+            }
+            if (message.includes('补贴') || message.includes('奖励')) {
+                const subsidy = policies.filter(p => p.content && (p.content.includes('补贴') || p.content.includes('奖励') || p.content.includes('万元')));
+                return `涉及补贴奖励的政策有${subsidy.length}条，例如：<br><br>` + subsidy.slice(0, 3).map(p => `• ${p.name}`).join('<br>');
+            }
+            return `我已收到您的问题。目前政策库收录了${policies.filter(p => p.name).length}条政策。您可以尝试询问：<br>• "北京有哪些政策？"<br>• "最新的政策是什么？"<br>• "补贴政策有哪些？"`;
+        }
+
+        function generateReport() {
+            const name = document.getElementById('newPolicyName').value;
+            if (!name) { alert('请输入政策名称'); return; }
+            
+            document.getElementById('reportArea').innerHTML = `
+                <div class="space-y-4">
+                    <div class="bg-white rounded-lg p-4"><h4 class="font-bold text-indigo-600 mb-2">📋 政策基本信息</h4><p><strong>政策名称：</strong>${name}</p></div>
+                    <div class="bg-white rounded-lg p-4"><h4 class="font-bold text-indigo-600 mb-2">🎯 核心要点分析</h4><p class="text-gray-700">待补充</p></div>
+                    <div class="bg-white rounded-lg p-4"><h4 class="font-bold text-indigo-600 mb-2">💡 实施建议</h4><ul class="list-disc list-inside text-gray-700"><li>关注政策申报截止时间</li><li>准备完整的申报材料</li></ul></div>
+                    <button onclick="alert('已添加到数据库')" class="w-full py-2 bg-green-600 text-white rounded-lg">添加到数据库</button>
+                </div>
+            `;
+        }
+    </script>
+</body>
+</html>
