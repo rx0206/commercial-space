@@ -385,9 +385,19 @@
         }
 
         function getProvinceFromDept(dept) {
-            const map = { '北京市': '北京', '上海市': '上海', '江苏省': '江苏', '浙江省': '浙江', '海南省': '海南', '陕西省': '陕西', '雄安新区': '河北', '国家机关': '北京' };
-            return map[dept] || dept;
-        }
+    const map = { 
+        '北京市': '北京', 
+        '上海市': '上海', 
+        '江苏省': '江苏', 
+        '浙江省': '浙江', 
+        '海南省': '海南', 
+        '陕西省': '陕西', 
+        '雄安新区': '河北', 
+        '国家机关': '北京',
+        '其他地区': '其他地区'
+    };
+    return map[dept] || dept;
+}
 
         function setupTabs() {
             document.querySelectorAll('.tab-btn').forEach(btn => {
@@ -441,20 +451,26 @@
         }
 
         function initMap() {
-            const chart = echarts.init(document.getElementById('chinaMap'));
-            const provinceData = {};
-            policies.forEach(p => {
-                if (p.dept) {
-                    const province = getProvinceFromDept(p.dept);
-                    provinceData[province] = (provinceData[province] || 0) + 1;
-                }
-            });
-            
-            const data = Object.entries(provinceData).map(([name, value]) => ({ name, value }));
-            
-            fetch('https://geo.datav.aliyun.com/areas_v3/bound/100000_full.json')
-                .then(res => res.json())
-                .then(geoJson => {
+  		const chart = echarts.init(document.getElementById('chinaMap'));
+		const provinceData = {};
+		policies.forEach(p => {
+			if (p.dept) {
+				const province = getProvinceFromDept(p.dept);
+				provinceData[province] = (provinceData[province] || 0) + 1;
+        		}
+    });
+    
+    const data = Object.entries(provinceData).map(([name, value]) => ({ name, value }));
+    
+    // 添加加载提示
+    document.getElementById('chinaMap').innerHTML = '<div class="flex items-center justify-center h-full text-gray-500">地图加载中...</div>';
+    
+    fetch('https://geo.datav.aliyun.com/areas_v3/bound/100000_full.json')
+        .then(res => {
+            if (!res.ok) throw new Error('地图数据加载失败');
+            return res.json();
+        })
+        .then(geoJson => {
                     echarts.registerMap('china', geoJson);
                     chart.setOption({
                         tooltip: { trigger: 'item', formatter: '{b}<br/>政策数量: {c}' },
@@ -463,15 +479,35 @@
                     });
                     chart.on('click', params => { showProvincePolicies(params.name); });
                 });
+	.catch(err => {
+            console.error('地图加载失败:', err);
+            document.getElementById('chinaMap').innerHTML = '<div class="flex items-center justify-center h-full text-gray-500">地图加载失败，请刷新页面重试<br>或直接使用下方省份列表查看</div>';
+        });
         }
 
-        function showProvincePolicies(province) {
-            const deptMap = { '北京': ['北京市', '国家机关'], '上海': ['上海市'], '江苏': ['江苏省'], '浙江': ['浙江省'], '海南': ['海南省'], '陕西': ['陕西省'], '河北': ['雄安新区'] };
-            const depts = deptMap[province] || [];
-            const filtered = policies.filter(p => depts.includes(p.dept) && p.name);
-            showModal(`${province} (${filtered.length}条)`, filtered);
-        }
-
+function showProvincePolicies(province) {
+    const deptMap = { 
+        '北京': ['北京市', '国家机关'], 
+        '上海': ['上海市'], 
+        '江苏': ['江苏省'], 
+        '浙江': ['浙江省'], 
+        '海南': ['海南省'], 
+        '陕西': ['陕西省'], 
+        '河北': ['雄安新区'],
+        '其他地区': ['其他地区']
+    };
+    
+    // 如果点击的是"其他"，转换为"其他地区"
+    let targetProvince = province;
+    if (province === '其他') {
+        targetProvince = '其他地区';
+    }
+    
+    const depts = deptMap[targetProvince] || [targetProvince];
+    const filtered = policies.filter(p => depts.includes(p.dept) && p.name);
+    showModal(`${targetProvince} (${filtered.length}条)`, filtered);
+}
+      
         function showPolicyModal(type) {
             let filtered = policies.filter(p => p.name);
             let title = '';
